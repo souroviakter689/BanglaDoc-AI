@@ -4,6 +4,8 @@ import tempfile
 
 import streamlit as st
 import pandas as pd
+import base64
+from pathlib import Path
 
 from src.document_processor import process_pdf
 from src.chunking import process_documents
@@ -146,6 +148,71 @@ if mode == "Explore Demo Documents":
         demo_chunks = load_demo_chunks()
 
         corpus = demo_chunks.copy()
+            # ----------------------------------------------
+    # DISPLAY AVAILABLE DEMO PDF DOCUMENTS
+    # ----------------------------------------------
+
+    st.subheader("📚 Available Demo Documents")
+
+    pdf_folder = Path("data/pdfs")
+
+    pdf_files = sorted(pdf_folder.glob("*.pdf"))
+
+    if pdf_files:
+
+        selected_pdf = st.selectbox(
+            "Select a document to view:",
+            pdf_files,
+            format_func=lambda x: x.name
+        )
+
+        if selected_pdf:
+
+            pdf_bytes = selected_pdf.read_bytes()
+
+            col1, col2 = st.columns([1, 1])
+
+            with col1:
+
+                st.write(f"📄 **{selected_pdf.name}**")
+
+                st.download_button(
+                    label="⬇️ Download PDF",
+                    data=pdf_bytes,
+                    file_name=selected_pdf.name,
+                    mime="application/pdf"
+                )
+
+            with col2:
+
+                st.success("PDF available for viewing.")
+
+            # PDF Viewer
+
+            pdf_base64 = base64.b64encode(
+                pdf_bytes
+            ).decode("utf-8")
+
+            pdf_display = f"""
+                <iframe
+                    src="data:application/pdf;base64,{pdf_base64}"
+                    width="100%"
+                    height="700"
+                    type="application/pdf">
+                </iframe>
+            """
+
+            st.components.v1.html(
+                pdf_display,
+                height=720,
+                scrolling=True
+            )
+
+    else:
+
+        st.warning(
+            "No PDF documents found in data/pdfs/."
+        )
 
     except Exception as e:
 
