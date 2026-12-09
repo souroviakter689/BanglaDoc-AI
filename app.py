@@ -212,7 +212,7 @@ if mode == "Explore Demo Documents":
                         f"**Selected Document:** {selected_pdf.name}"
                     )
 
-                with col2:
+                              with col2:
 
                     st.download_button(
                         label="⬇️ Download PDF",
@@ -221,7 +221,6 @@ if mode == "Explore Demo Documents":
                         mime="application/pdf",
                         use_container_width=True
                     )
-
 
                 # PDF VIEWER
 
@@ -236,29 +235,28 @@ if mode == "Explore Demo Documents":
 
                     pdf_data_uri = f"data:application/pdf;base64,{pdf_base64}"
 
-st.markdown(
-    f"""
-    <a href="{pdf_data_uri}" target="_blank"
-       style="
-       display:inline-block;
-       padding:10px 18px;
-       background-color:#2563eb;
-       color:white;
-       text-decoration:none;
-       border-radius:8px;
-       font-weight:bold;">
-       📖 Open PDF in New Tab
-    </a>
-    """,
-    unsafe_allow_html=True
-)
+                    st.markdown(
+                        f"""
+                        <a href="{pdf_data_uri}" target="_blank"
+                           style="
+                           display:inline-block;
+                           padding:10px 18px;
+                           background-color:#2563eb;
+                           color:white;
+                           text-decoration:none;
+                           border-radius:8px;
+                           font-weight:bold;">
+                           📖 Open PDF in New Tab
+                        </a>
+                        """,
+                        unsafe_allow_html=True
+                    )
 
             except Exception as e:
 
                 st.error(
                     f"Could not display PDF: {e}"
                 )
-
     else:
 
         st.warning(
