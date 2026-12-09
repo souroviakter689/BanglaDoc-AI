@@ -1,1 +1,12 @@
 
+streamlit
+pandas
+numpy
+pymupdf
+pytesseract
+pillow
+sentence-transformers
+faiss-cpu
+rank-bm25
+google-genai
+python-dotenv
