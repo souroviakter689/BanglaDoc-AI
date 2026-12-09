@@ -1,5 +1,4 @@
 import os
-import hashlib
 import tempfile
 
 import streamlit as st
@@ -24,420 +23,480 @@ st.set_page_config(
 )
 
 st.title("📚 BanglaDoc AI")
-st.markdown(
-    """
-    ### Bilingual RAG-Based Document Intelligence System
 
-    Ask questions in Bangla or English and get answers grounded
-    in the selected PDF documents, with source citations.
-    """
+st.subheader(
+    "Bilingual RAG-Based Document Intelligence System"
+)
+
+st.write(
+    "Upload PDF documents and ask questions in Bangla "
+    "or English. Answers are generated using the "
+    "provided documents."
 )
 
 
 # ==================================================
-# 2. GEMINI API CONFIGURATION
+# 2. API CONFIGURATION
 # ==================================================
 
 try:
     api_key = st.secrets["GEMINI_API_KEY"]
-    model_name = st.secrets.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+    model_name = st.secrets.get(
+        "GEMINI_MODEL",
+        "gemini-3.5-flash-lite"
+    )
+
 except Exception:
     api_key = None
     model_name = "gemini-3.5-flash-lite"
 
+
 if not api_key:
+
     st.error(
-        "Gemini API key is missing. Add GEMINI_API_KEY "
-        "to Streamlit Cloud Secrets."
+        "Gemini API key is missing. "
+        "Please configure GEMINI_API_KEY "
+        "in Streamlit Cloud Secrets."
     )
+
     st.stop()
 
 
 # ==================================================
-# 3. CACHED MODEL LOADERS
+# 3. LOAD MODELS
 # ==================================================
 
 @st.cache_resource(show_spinner=False)
 def load_embedding_model():
-    return EmbeddingModel("BAAI/bge-m3")
+
+    return EmbeddingModel(
+        "BAAI/bge-m3"
+    )
 
 
 @st.cache_resource(show_spinner=False)
 def load_reranker():
+
     return DocumentReranker(
         "BAAI/bge-reranker-v2-m3",
         use_fp16=False
     )
 
 
-@st.cache_data(show_spinner=False)
-def load_demo_chunks():
-    return pd.read_csv("data/chunks.csv")
+# ==================================================
+# 4. LOAD BASE DOCUMENT CHUNKS
+# ==================================================
+
+@st.cache_data
+def load_base_chunks():
+
+    return pd.read_csv(
+        "data/chunks.csv"
+    )
 
 
 # ==================================================
-# 4. SESSION STATE
+# 5. SESSION STATE
 # ==================================================
 
 if "uploaded_chunks" not in st.session_state:
+
     st.session_state.uploaded_chunks = pd.DataFrame()
 
+
 if "processed_files" not in st.session_state:
-    st.session_state.processed_files = {}
 
-if "rag" not in st.session_state:
-    st.session_state.rag = None
-
-if "rag_fingerprint" not in st.session_state:
-    st.session_state.rag_fingerprint = None
+    st.session_state.processed_files = []
 
 
 # ==================================================
-# 5. SIDEBAR: MODE SELECTION
+# 6. PDF UPLOAD
 # ==================================================
 
-st.sidebar.title("⚙️ BanglaDoc AI")
-st.sidebar.header("Document Mode")
+st.sidebar.header("📄 Document Upload")
 
-mode = st.sidebar.radio(
-    "Choose your mode:",
-    [
-        "Explore Demo Documents",
-        "Upload Your Own Documents"
-    ]
+uploaded_files = st.sidebar.file_uploader(
+    "Upload PDF documents",
+    type=["pdf"],
+    accept_multiple_files=True
 )
 
-st.sidebar.divider()
 
+if uploaded_files:
 
-# ==================================================
-# 6. SELECT DOCUMENT CORPUS
-# ==================================================
+    for uploaded_file in uploaded_files:
 
-if mode == "Explore Demo Documents":
-    st.header("📚 Explore Demo Documents")
-    st.info(
-        "Ask questions using the six preloaded demo PDFs. "
-        "Answers are generated from the indexed document chunks."
-    )
+        if uploaded_file.name in st.session_state.processed_files:
 
-    try:
-        corpus = load_demo_chunks().copy()
-    except Exception as e:
-        st.error(f"Could not load demo chunks from data/chunks.csv: {e}")
-        st.stop()
+            continue
 
-else:
-    st.header("📂 Upload Your Own Documents")
-    st.info(
-        "Upload PDF files to create a private, session-only knowledge base. "
-        "Your uploaded documents are not added to the public demo corpus."
-    )
+        st.sidebar.info(
+            f"Processing {uploaded_file.name}..."
+        )
 
-    uploaded_files = st.file_uploader(
-        "Choose PDF documents",
-        type=["pdf"],
-        accept_multiple_files=True,
-        key="personal_pdf_uploader"
-    )
+        temp_path = None
 
-    if uploaded_files:
-        for uploaded_file in uploaded_files:
-            file_bytes = uploaded_file.getvalue()
-            file_hash = hashlib.sha256(file_bytes).hexdigest()
+        try:
 
-            if file_hash in st.session_state.processed_files:
-                continue
+            # Save uploaded PDF temporarily
 
-            temp_path = None
+            with tempfile.NamedTemporaryFile(
+                delete=False,
+                suffix=".pdf"
+            ) as temp_file:
 
-            try:
-                with st.spinner(f"Processing {uploaded_file.name}..."):
-                    with tempfile.NamedTemporaryFile(
-                        delete=False,
-                        suffix=".pdf"
-                    ) as temp_file:
-                        temp_file.write(file_bytes)
-                        temp_path = temp_file.name
-
-                    extracted_df = process_pdf(temp_path)
-
-                    if extracted_df is None or extracted_df.empty:
-                        st.warning(
-                            f"No readable text was extracted from "
-                            f"{uploaded_file.name}."
-                        )
-                        continue
-
-                    unique_document_id = (
-                        uploaded_file.name + "_" + file_hash[:12]
-                    )
-                    extracted_df["document_id"] = unique_document_id
-
-                    new_chunks = process_documents(extracted_df)
-
-                    if new_chunks is None or new_chunks.empty:
-                        st.warning(
-                            f"No text chunks were created from "
-                            f"{uploaded_file.name}."
-                        )
-                        continue
-
-                    new_chunks["chunk_id"] = (
-                        unique_document_id
-                        + "::"
-                        + new_chunks["chunk_id"].astype(str)
-                    )
-
-                    st.session_state.uploaded_chunks = pd.concat(
-                        [
-                            st.session_state.uploaded_chunks,
-                            new_chunks
-                        ],
-                        ignore_index=True
-                    )
-
-                    st.session_state.processed_files[file_hash] = (
-                        uploaded_file.name
-                    )
-
-                    # Rebuild retrieval index after adding a new PDF.
-                    st.session_state.rag = None
-                    st.session_state.rag_fingerprint = None
-
-                    st.success(
-                        f"Successfully processed: {uploaded_file.name}"
-                    )
-
-            except Exception as e:
-                st.error(
-                    f"Could not process {uploaded_file.name}: {e}"
+                temp_file.write(
+                    uploaded_file.getvalue()
                 )
 
-            finally:
-                if temp_path and os.path.exists(temp_path):
-                    os.remove(temp_path)
+                temp_path = temp_file.name
 
-    corpus = st.session_state.uploaded_chunks.copy()
 
-    if st.session_state.processed_files:
-        st.subheader("📄 Uploaded Documents")
-        for filename in st.session_state.processed_files.values():
-            st.write(f"• {filename}")
+            # Extract PDF text
 
-    if corpus.empty:
-        st.warning(
-            "No documents have been uploaded in this session. "
-            "Upload at least one PDF to continue."
-        )
-        st.stop()
+            with st.spinner(
+                f"Extracting text from {uploaded_file.name}..."
+            ):
+
+                extracted_df = process_pdf(
+                    temp_path
+                )
+
+
+            # Preserve original document name
+
+            extracted_df["document_id"] = uploaded_file.name
+
+
+            # Generate chunks
+
+            with st.spinner(
+                f"Creating chunks for {uploaded_file.name}..."
+            ):
+
+                new_chunks = process_documents(
+                    extracted_df
+                )
+
+
+            if new_chunks.empty:
+
+                st.sidebar.warning(
+                    f"No text could be extracted from "
+                    f"{uploaded_file.name}."
+                )
+
+                continue
+
+
+            # Make uploaded chunk IDs unique
+
+            new_chunks["chunk_id"] = (
+                uploaded_file.name
+                + "::"
+                + new_chunks["chunk_id"].astype(str)
+            )
+
+
+            # Add uploaded chunks to session state
+
+            st.session_state.uploaded_chunks = pd.concat(
+                [
+                    st.session_state.uploaded_chunks,
+                    new_chunks
+                ],
+                ignore_index=True
+            )
+
+
+            st.session_state.processed_files.append(
+                uploaded_file.name
+            )
+
+
+            st.sidebar.success(
+                f"{uploaded_file.name} processed successfully!"
+            )
+
+
+        except Exception as e:
+
+            st.sidebar.error(
+                f"Error processing {uploaded_file.name}: {e}"
+            )
+
+
+        finally:
+
+            if temp_path and os.path.exists(temp_path):
+
+                os.remove(temp_path)
 
 
 # ==================================================
-# 7. VALIDATE CORPUS
+# 7. BUILD DOCUMENT CORPUS
 # ==================================================
 
-required_columns = [
-    "document_id",
-    "page_number",
-    "chunk_id",
-    "chunk_text"
-]
+try:
 
-missing_columns = [
-    column for column in required_columns
-    if column not in corpus.columns
-]
+    base_chunks = load_base_chunks()
 
-if missing_columns:
-    st.error(
-        "The document chunk data is missing required columns: "
-        + ", ".join(missing_columns)
+    all_chunks = pd.concat(
+        [
+            base_chunks,
+            st.session_state.uploaded_chunks
+        ],
+        ignore_index=True
     )
-    st.stop()
 
-corpus = corpus.drop_duplicates(
-    subset=["chunk_id"]
-).reset_index(drop=True)
+    all_chunks = all_chunks.drop_duplicates(
+        subset=["chunk_id"]
+    ).reset_index(drop=True)
 
-corpus["chunk_text"] = (
-    corpus["chunk_text"].fillna("").astype(str)
-)
 
-corpus = corpus[
-    corpus["chunk_text"].str.strip() != ""
-].reset_index(drop=True)
+except Exception as e:
 
-if corpus.empty:
-    st.warning("No usable text chunks are available.")
+    st.error(
+        f"Could not load document data: {e}"
+    )
+
     st.stop()
 
 
 # ==================================================
-# 8. DOCUMENT STATISTICS
+# 8. BUILD RAG PIPELINE
+# ==================================================
+
+@st.cache_resource(show_spinner="Initializing AI models and retrieval system...")
+def build_rag_pipeline(
+    chunks_df,
+    api_key,
+    model_name
+):
+
+    # Load embedding model
+
+    embedding_model = load_embedding_model()
+
+
+    # Load reranker
+
+    reranker = load_reranker()
+
+
+    # Generate embeddings
+
+    texts = (
+        chunks_df["chunk_text"]
+        .fillna("")
+        .astype(str)
+        .tolist()
+    )
+
+    embeddings = embedding_model.generate_embeddings(
+        texts
+    )
+
+
+    # Initialize hybrid retriever
+
+    retriever = HybridRetriever(
+        embeddings,
+        chunks_df
+    )
+
+
+    # Initialize RAG pipeline
+
+    rag = BanglaDocRAG(
+        retriever=retriever,
+        reranker=reranker,
+        embedding_model=embedding_model,
+        api_key=api_key,
+        model_name=model_name
+    )
+
+    return rag
+
+
+try:
+
+    rag = build_rag_pipeline(
+        all_chunks,
+        api_key,
+        model_name
+    )
+
+
+except Exception as e:
+
+    st.error(
+        f"Error initializing RAG pipeline: {e}"
+    )
+
+    st.stop()
+
+
+# ==================================================
+# 9. DOCUMENT INFORMATION
 # ==================================================
 
 st.divider()
-st.subheader("📊 Document Overview")
+
+st.header("📊 Document Overview")
 
 col1, col2 = st.columns(2)
 
 with col1:
+
     st.metric(
         "Available Documents",
-        corpus["document_id"].nunique()
+        all_chunks["document_id"].nunique()
     )
+
 
 with col2:
+
     st.metric(
         "Total Chunks",
-        len(corpus)
+        len(all_chunks)
     )
 
 
-# ==================================================
-# 9. CORPUS FINGERPRINT
-# ==================================================
+# Show uploaded files
 
-fingerprint_columns = [
-    "document_id",
-    "page_number",
-    "chunk_text"
-]
+if st.session_state.processed_files:
 
-corpus_hash = hashlib.sha256(
-    pd.util.hash_pandas_object(
-        corpus[fingerprint_columns],
-        index=False
-    ).values.tobytes()
-).hexdigest()
+    st.sidebar.divider()
 
+    st.sidebar.subheader(
+        "Uploaded Documents"
+    )
 
-# ==================================================
-# 10. INITIALIZE RAG PIPELINE
-# ==================================================
+    for filename in st.session_state.processed_files:
 
-if (
-    st.session_state.rag is None
-    or st.session_state.rag_fingerprint != corpus_hash
-):
-    try:
-        with st.spinner(
-            "Loading AI models and preparing document search..."
-        ):
-            embedding_model = load_embedding_model()
-            reranker = load_reranker()
-
-            texts = corpus["chunk_text"].tolist()
-            embeddings = embedding_model.generate_embeddings(texts)
-
-            retriever = HybridRetriever(
-                embeddings,
-                corpus
-            )
-
-            st.session_state.rag = BanglaDocRAG(
-                retriever=retriever,
-                reranker=reranker,
-                embedding_model=embedding_model,
-                api_key=api_key,
-                model_name=model_name
-            )
-
-            st.session_state.rag_fingerprint = corpus_hash
-
-    except Exception as e:
-        st.error(f"Could not initialize the RAG pipeline: {e}")
-        st.stop()
-
-rag = st.session_state.rag
+        st.sidebar.write(
+            f"📄 {filename}"
+        )
 
 
 # ==================================================
-# 11. QUESTION ANSWERING
+# 10. QUESTION ANSWERING
 # ==================================================
 
 st.divider()
-st.header("💬 Ask Your Question")
 
-if mode == "Explore Demo Documents":
-    question_placeholder = (
-        "Example: What is the eligibility for UGC scholarship?"
-    )
-else:
-    question_placeholder = (
-        "Ask a question about the PDF documents you uploaded..."
-    )
+st.header("💬 Ask Your Question")
 
 question = st.text_area(
     "Enter your question in Bangla or English:",
-    placeholder=question_placeholder,
-    height=110
+    placeholder=(
+        "Example: What is the eligibility "
+        "for UGC scholarship?"
+    ),
+    height=100
 )
+
 
 if st.button(
     "Generate Answer",
-    type="primary",
-    use_container_width=True
+    type="primary"
 ):
-    if not question.strip():
-        st.warning("Please enter a question.")
-    else:
-        with st.spinner(
-            "Searching documents and generating an answer..."
-        ):
-            try:
-                result = rag.ask(question)
 
-                st.subheader("📝 Generated Answer")
-                st.write(result.get("answer", "No answer was generated."))
+    if not question.strip():
+
+        st.warning(
+            "Please enter a question."
+        )
+
+    else:
+
+        with st.spinner(
+            "Searching documents and generating answer..."
+        ):
+
+            try:
+
+                result = rag.ask(
+                    question
+                )
+
+
+                # Display answer
+
+                st.subheader(
+                    "📝 Answer"
+                )
+
+                st.write(
+                    result["answer"]
+                )
+
+
+                # Display sources
 
                 st.divider()
-                st.subheader("📌 Retrieved Sources")
 
-                sources = result.get("sources", [])
+                st.subheader(
+                    "📌 Retrieved Sources"
+                )
 
-                if sources:
-                    for index, source in enumerate(sources, start=1):
+
+                if result["sources"]:
+
+                    for index, source in enumerate(
+                        result["sources"],
+                        start=1
+                    ):
+
                         document_name = source.get(
                             "document_id",
                             "Unknown document"
                         )
+
                         page_number = source.get(
                             "page_number",
                             "Unknown"
                         )
 
                         with st.expander(
-                            f"Source {index}: {document_name} "
+                            f"Source {index}: "
+                            f"{document_name} "
                             f"(Page {page_number})"
                         ):
-                            st.write(source.get("chunk_text", ""))
 
-                            if "rerank_score" in source:
-                                st.caption(
-                                    "Rerank Score: "
-                                    f"{source['rerank_score']:.4f}"
-                                )
+                            st.write(
+                                source["chunk_text"]
+                            )
+
+                            st.write(
+                                "Rerank Score: "
+                                f"{source['rerank_score']:.4f}"
+                            )
+
+
                 else:
-                    st.info("No relevant sources were retrieved.")
+
+                    st.info(
+                        "No relevant source was retrieved."
+                    )
+
 
             except Exception as e:
-                st.error(f"Error while generating the answer: {e}")
+
+                st.error(
+                    f"Error generating answer: {e}"
+                )
 
 
 # ==================================================
-# 12. FOOTER
+# 11. FOOTER
 # ==================================================
 
 st.divider()
-st.markdown(
-    """
-    <div style="text-align:center; padding: 10px;">
-        <h4>📚 BanglaDoc AI</h4>
-        Bilingual Document Intelligence System<br>
-        Hybrid Retrieval | Reranking | Retrieval-Augmented Generation
-    </div>
-    """,
-    unsafe_allow_html=True
+
+st.caption(
+    "BanglaDoc AI | Bilingual Document Intelligence "
+    "using Hybrid Retrieval and Reranking"
 )
