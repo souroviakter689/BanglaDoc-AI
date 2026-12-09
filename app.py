@@ -1,11 +1,11 @@
 import os
+import base64
 import hashlib
 import tempfile
+from pathlib import Path
 
 import streamlit as st
 import pandas as pd
-import base64
-from pathlib import Path
 
 from src.document_processor import process_pdf
 from src.chunking import process_documents
@@ -38,7 +38,7 @@ st.markdown(
 
 
 # ==================================================
-# 2. API CONFIGURATION
+# 2. GEMINI API CONFIGURATION
 # ==================================================
 
 try:
@@ -55,10 +55,13 @@ except Exception:
 
 
 if not api_key:
+
     st.error(
         "Gemini API key is missing. "
-        "Please configure GEMINI_API_KEY in Streamlit Secrets."
+        "Please configure GEMINI_API_KEY "
+        "in Streamlit Cloud Secrets."
     )
+
     st.stop()
 
 
@@ -69,7 +72,9 @@ if not api_key:
 @st.cache_resource(show_spinner=False)
 def load_embedding_model():
 
-    return EmbeddingModel("BAAI/bge-m3")
+    return EmbeddingModel(
+        "BAAI/bge-m3"
+    )
 
 
 @st.cache_resource(show_spinner=False)
@@ -82,13 +87,15 @@ def load_reranker():
 
 
 # ==================================================
-# 4. LOAD DEMO DOCUMENTS
+# 4. LOAD DEMO DOCUMENT CHUNKS
 # ==================================================
 
 @st.cache_data
 def load_demo_chunks():
 
-    return pd.read_csv("data/chunks.csv")
+    return pd.read_csv(
+        "data/chunks.csv"
+    )
 
 
 # ==================================================
@@ -102,7 +109,7 @@ if "uploaded_chunks" not in st.session_state:
 
 if "processed_files" not in st.session_state:
 
-    st.session_state.processed_files = []
+    st.session_state.processed_files = {}
 
 
 if "rag" not in st.session_state:
@@ -116,13 +123,15 @@ if "rag_fingerprint" not in st.session_state:
 
 
 # ==================================================
-# 6. SELECT DOCUMENT MODE
+# 6. SIDEBAR - DOCUMENT MODE
 # ==================================================
 
-st.sidebar.header("⚙️ Document Mode")
+st.sidebar.title("⚙️ BanglaDoc AI")
+
+st.sidebar.header("Document Mode")
 
 mode = st.sidebar.radio(
-    "Choose how you want to use BanglaDoc AI:",
+    "Choose your mode:",
     [
         "Explore Demo Documents",
         "Upload Your Own Documents"
@@ -130,8 +139,11 @@ mode = st.sidebar.radio(
 )
 
 
+st.sidebar.divider()
+
+
 # ==================================================
-# 7. DEMO MODE
+# 7. DEMO DOCUMENT MODE
 # ==================================================
 
 if mode == "Explore Demo Documents":
@@ -139,85 +151,117 @@ if mode == "Explore Demo Documents":
     st.header("📚 Explore Demo Documents")
 
     st.info(
-        "Explore the preloaded knowledge base. "
-        "Ask questions using the available demo documents."
+        "Explore the preloaded knowledge base "
+        "and ask questions using the available documents."
     )
+
+    # ----------------------------------------------
+    # LOAD DEMO CHUNKS
+    # ----------------------------------------------
 
     try:
 
         demo_chunks = load_demo_chunks()
 
         corpus = demo_chunks.copy()
-            # ----------------------------------------------
-    # DISPLAY AVAILABLE DEMO PDF DOCUMENTS
+
+    except Exception as e:
+
+        st.error(
+            f"Could not load demo documents: {e}"
+        )
+
+        st.stop()
+
+
+    # ----------------------------------------------
+    # DISPLAY DEMO PDF FILES
     # ----------------------------------------------
 
-    st.subheader("📚 Available Demo Documents")
+    st.subheader("📄 Available Demo Documents")
 
     pdf_folder = Path("data/pdfs")
 
-    pdf_files = sorted(pdf_folder.glob("*.pdf"))
+    pdf_files = sorted(
+        pdf_folder.glob("*.pdf")
+    )
 
     if pdf_files:
 
+        st.caption(
+            f"{len(pdf_files)} PDF documents available"
+        )
+
         selected_pdf = st.selectbox(
-            "Select a document to view:",
+            "Select a PDF document:",
             pdf_files,
             format_func=lambda x: x.name
         )
 
         if selected_pdf:
 
-            pdf_bytes = selected_pdf.read_bytes()
+            try:
 
-            col1, col2 = st.columns([1, 1])
+                pdf_bytes = selected_pdf.read_bytes()
 
-            with col1:
+                col1, col2 = st.columns([2, 1])
 
-                st.write(f"📄 **{selected_pdf.name}**")
+                with col1:
 
-                st.download_button(
-                    label="⬇️ Download PDF",
-                    data=pdf_bytes,
-                    file_name=selected_pdf.name,
-                    mime="application/pdf"
+                    st.write(
+                        f"**Selected Document:** {selected_pdf.name}"
+                    )
+
+                with col2:
+
+                    st.download_button(
+                        label="⬇️ Download PDF",
+                        data=pdf_bytes,
+                        file_name=selected_pdf.name,
+                        mime="application/pdf",
+                        use_container_width=True
+                    )
+
+
+                # PDF VIEWER
+
+                with st.expander(
+                    "📖 View PDF Document",
+                    expanded=True
+                ):
+
+                    pdf_base64 = base64.b64encode(
+                        pdf_bytes
+                    ).decode("utf-8")
+
+                    pdf_display = f"""
+                    <iframe
+                        src="data:application/pdf;base64,{pdf_base64}"
+                        width="100%"
+                        height="750"
+                        style="border: none;"
+                    >
+                    </iframe>
+                    """
+
+                    st.components.v1.html(
+                        pdf_display,
+                        height=770,
+                        scrolling=True
+                    )
+
+
+            except Exception as e:
+
+                st.error(
+                    f"Could not display PDF: {e}"
                 )
-
-            with col2:
-
-                st.success("PDF available for viewing.")
-
-            # PDF Viewer
-
-            pdf_base64 = base64.b64encode(
-                pdf_bytes
-            ).decode("utf-8")
-
-            pdf_display = f"""
-                <iframe
-                    src="data:application/pdf;base64,{pdf_base64}"
-                    width="100%"
-                    height="700"
-                    type="application/pdf">
-                </iframe>
-            """
-
-            st.components.v1.html(
-                pdf_display,
-                height=720,
-                scrolling=True
-            )
 
     else:
 
         st.warning(
-            "No PDF documents found in data/pdfs/."
+            "No PDF files found in data/pdfs/."
         )
-
-    except Exception as e:
-
-        st.error(f"Could not load demo documents: {e}")
-        st.stop()
 
 
 # ==================================================
@@ -226,12 +270,17 @@ if mode == "Explore Demo Documents":
 
 else:
 
-    st.header("📄 Upload Your Own Documents")
+    st.header("📂 Upload Your Own Documents")
 
     st.info(
-        "Upload your PDF files and ask questions "
+        "Upload your own PDF documents and ask questions "
         "based only on your uploaded documents."
     )
+
+
+    # ----------------------------------------------
+    # PDF UPLOADER
+    # ----------------------------------------------
 
     uploaded_files = st.file_uploader(
         "Choose PDF documents",
@@ -242,16 +291,26 @@ else:
 
 
     # ----------------------------------------------
-    # PROCESS UPLOADED PDF FILES
+    # PROCESS UPLOADED FILES
     # ----------------------------------------------
 
     if uploaded_files:
 
         for uploaded_file in uploaded_files:
 
-            if uploaded_file.name in st.session_state.processed_files:
+            file_bytes = uploaded_file.getvalue()
+
+            file_hash = hashlib.sha256(
+                file_bytes
+            ).hexdigest()
+
+
+            # Avoid processing the same file repeatedly
+
+            if file_hash in st.session_state.processed_files:
 
                 continue
+
 
             temp_path = None
 
@@ -268,29 +327,39 @@ else:
                         suffix=".pdf"
                     ) as temp_file:
 
-                        temp_file.write(
-                            uploaded_file.getvalue()
-                        )
+                        temp_file.write(file_bytes)
 
                         temp_path = temp_file.name
 
 
                     # Extract PDF text
 
-                    extracted_df = process_pdf(temp_path)
+                    extracted_df = process_pdf(
+                        temp_path
+                    )
+
 
                     if extracted_df.empty:
 
                         st.warning(
-                            f"No text extracted from {uploaded_file.name}."
+                            f"No text extracted from "
+                            f"{uploaded_file.name}."
                         )
 
                         continue
 
 
-                    # Assign document name
+                    # Assign unique document ID
 
-                    extracted_df["document_id"] = uploaded_file.name
+                    unique_document_id = (
+                        uploaded_file.name
+                        + "_"
+                        + file_hash[:12]
+                    )
+
+                    extracted_df["document_id"] = (
+                        unique_document_id
+                    )
 
 
                     # Generate chunks
@@ -303,7 +372,8 @@ else:
                     if new_chunks.empty:
 
                         st.warning(
-                            f"No chunks generated from {uploaded_file.name}."
+                            f"No chunks generated from "
+                            f"{uploaded_file.name}."
                         )
 
                         continue
@@ -312,14 +382,13 @@ else:
                     # Make chunk IDs unique
 
                     new_chunks["chunk_id"] = (
-                        "personal::"
-                        + uploaded_file.name
+                        unique_document_id
                         + "::"
                         + new_chunks["chunk_id"].astype(str)
                     )
 
 
-                    # Add chunks to session
+                    # Add chunks to current session
 
                     st.session_state.uploaded_chunks = pd.concat(
                         [
@@ -330,13 +399,16 @@ else:
                     )
 
 
-                    st.session_state.processed_files.append(
-                        uploaded_file.name
-                    )
+                    # Save processed file information
+
+                    st.session_state.processed_files[
+                        file_hash
+                    ] = uploaded_file.name
 
 
                     st.success(
-                        f"{uploaded_file.name} processed successfully!"
+                        f"Successfully processed "
+                        f"{uploaded_file.name}"
                     )
 
 
@@ -355,28 +427,36 @@ else:
 
 
     # ----------------------------------------------
-    # PERSONAL CORPUS
+    # PERSONAL DOCUMENT CORPUS
     # ----------------------------------------------
 
     corpus = st.session_state.uploaded_chunks.copy()
 
 
-    # Show uploaded documents
+    # ----------------------------------------------
+    # DISPLAY UPLOADED DOCUMENTS
+    # ----------------------------------------------
 
     if st.session_state.processed_files:
 
-        st.subheader("Your Uploaded Documents")
+        st.subheader("📄 Your Uploaded Documents")
 
-        for filename in st.session_state.processed_files:
+        for filename in st.session_state.processed_files.values():
 
-            st.write(f"📄 {filename}")
+            st.write(
+                f"📄 {filename}"
+            )
 
+
+    # ----------------------------------------------
+    # EMPTY CORPUS CHECK
+    # ----------------------------------------------
 
     if corpus.empty:
 
         st.warning(
             "No documents uploaded yet. "
-            "Please upload at least one PDF to continue."
+            "Please upload at least one PDF."
         )
 
         st.stop()
@@ -393,15 +473,20 @@ corpus = corpus.drop_duplicates(
 
 if corpus.empty:
 
-    st.warning("No document chunks are available.")
+    st.warning(
+        "No document chunks available."
+    )
+
     st.stop()
 
 
 # ==================================================
-# 10. DOCUMENT INFORMATION
+# 10. DOCUMENT STATISTICS
 # ==================================================
 
 st.divider()
+
+st.subheader("📊 Document Overview")
 
 col1, col2 = st.columns(2)
 
@@ -422,7 +507,7 @@ with col2:
 
 
 # ==================================================
-# 11. CREATE CORPUS FINGERPRINT
+# 11. GENERATE CORPUS FINGERPRINT
 # ==================================================
 
 fingerprint_columns = [
@@ -440,7 +525,7 @@ corpus_hash = hashlib.sha256(
 
 
 # ==================================================
-# 12. BUILD SESSION-SPECIFIC RAG PIPELINE
+# 12. INITIALIZE SESSION-SPECIFIC RAG PIPELINE
 # ==================================================
 
 if (
@@ -454,7 +539,12 @@ if (
             "Initializing AI models and retrieval system..."
         ):
 
+            # Load embedding model
+
             embedding_model = load_embedding_model()
+
+
+            # Load reranker
 
             reranker = load_reranker()
 
@@ -492,7 +582,7 @@ if (
             )
 
 
-            # Store in current user session
+            # Save pipeline in current session
 
             st.session_state.rag = rag
 
@@ -519,35 +609,38 @@ st.divider()
 
 st.header("💬 Ask Your Question")
 
+
 if mode == "Explore Demo Documents":
 
-    placeholder = (
-        "Example: What is the eligibility "
-        "for UGC scholarship?"
+    placeholder_text = (
+        "Example: What is the eligibility for UGC scholarship?"
     )
 
 else:
 
-    placeholder = (
+    placeholder_text = (
         "Ask a question about your uploaded PDF documents..."
     )
 
 
 question = st.text_area(
     "Enter your question in Bangla or English:",
-    placeholder=placeholder,
-    height=100
+    placeholder=placeholder_text,
+    height=110
 )
 
 
 if st.button(
     "Generate Answer",
-    type="primary"
+    type="primary",
+    use_container_width=True
 ):
 
     if not question.strip():
 
-        st.warning("Please enter a question.")
+        st.warning(
+            "Please enter a question."
+        )
 
     else:
 
@@ -557,20 +650,24 @@ if st.button(
 
             try:
 
-                result = rag.ask(question)
+                result = rag.ask(
+                    question
+                )
 
 
                 # ----------------------------------
-                # DISPLAY ANSWER
+                # GENERATED ANSWER
                 # ----------------------------------
 
                 st.subheader("📝 Generated Answer")
 
-                st.write(result["answer"])
+                st.write(
+                    result["answer"]
+                )
 
 
                 # ----------------------------------
-                # DISPLAY SOURCES
+                # SOURCE DOCUMENTS
                 # ----------------------------------
 
                 st.divider()
@@ -595,6 +692,7 @@ if st.button(
                             "Unknown"
                         )
 
+
                         with st.expander(
                             f"Source {index}: "
                             f"{document_name} "
@@ -604,6 +702,7 @@ if st.button(
                             st.write(
                                 source["chunk_text"]
                             )
+
 
                             if "rerank_score" in source:
 
@@ -635,13 +734,13 @@ st.divider()
 
 st.markdown(
     """
-    <div style="text-align:center;">
+    <div style="text-align:center; padding: 10px;">
 
-    **BanglaDoc AI**
+    <h4>📚 BanglaDoc AI</h4>
 
     Bilingual Document Intelligence System
 
-    Built using Hybrid Retrieval, Reranking and RAG.
+    Hybrid Retrieval | Reranking | Retrieval-Augmented Generation
 
     </div>
     """,
