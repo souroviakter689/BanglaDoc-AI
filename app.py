@@ -234,22 +234,24 @@ if mode == "Explore Demo Documents":
                         pdf_bytes
                     ).decode("utf-8")
 
-                    pdf_display = f"""
-                    <iframe
-                        src="data:application/pdf;base64,{pdf_base64}"
-                        width="100%"
-                        height="750"
-                        style="border: none;"
-                    >
-                    </iframe>
-                    """
+                    pdf_data_uri = f"data:application/pdf;base64,{pdf_base64}"
 
-                    st.components.v1.html(
-                        pdf_display,
-                        height=770,
-                        scrolling=True
-                    )
-
+st.markdown(
+    f"""
+    <a href="{pdf_data_uri}" target="_blank"
+       style="
+       display:inline-block;
+       padding:10px 18px;
+       background-color:#2563eb;
+       color:white;
+       text-decoration:none;
+       border-radius:8px;
+       font-weight:bold;">
+       📖 Open PDF in New Tab
+    </a>
+    """,
+    unsafe_allow_html=True
+)
 
             except Exception as e:
 
