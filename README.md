@@ -14,7 +14,7 @@ It combines hybrid information retrieval, semantic search, reranking, and Large 
 ## 🖥️ Application Screenshots
 
 ### Home Page
-![BanglaDoc AI Home Page](screenshots/Home.png)
+![BanglaDoc AI Home Page](screenshots/home.png)
 
 ### Demo Question Answering
 ![Demo Question Answering](screenshots/demo-qa.png)
