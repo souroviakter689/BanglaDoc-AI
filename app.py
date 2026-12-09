@@ -174,7 +174,7 @@ if mode == "Explore Demo Documents":
         st.stop()
 
 
-    # ----------------------------------------------
+       # ----------------------------------------------
     # DISPLAY DEMO PDF FILES
     # ----------------------------------------------
 
@@ -192,7 +192,7 @@ if mode == "Explore Demo Documents":
             f"{len(pdf_files)} PDF documents available"
         )
 
-               selected_pdf = st.selectbox(
+        selected_pdf = st.selectbox(
             "Select a PDF document:",
             pdf_files,
             format_func=lambda x: x.name
@@ -220,44 +220,36 @@ if mode == "Explore Demo Documents":
                         use_container_width=True
                     )
 
-                # PDF VIEWER
-
                 with st.expander(
                     "📖 View PDF Document",
                     expanded=True
                 ):
 
-                    pdf_base64 = base64.b64encode(
-                        pdf_bytes
-                    ).decode("utf-8")
+                    from urllib.parse import quote
 
-                    pdf_data_uri = f"data:application/pdf;base64,{pdf_base64}"
+                    pdf_url = (
+                        "https://github.com/souroviakter689/"
+                        "BanglaDoc-AI/blob/main/data/pdfs/"
+                        + quote(selected_pdf.name)
+                    )
 
-                    st.markdown(
-                        f"""
-                        <a href="{pdf_data_uri}" target="_blank"
-                           style="
-                           display:inline-block;
-                           padding:10px 18px;
-                           background-color:#2563eb;
-                           color:white;
-                           text-decoration:none;
-                           border-radius:8px;
-                           font-weight:bold;">
-                           📖 Open PDF in New Tab
-                        </a>
-                        """,
-                        unsafe_allow_html=True
+                    st.link_button(
+                        "📖 View PDF on GitHub",
+                        pdf_url,
+                        use_container_width=True
                     )
 
             except Exception as e:
-                st.error(f"Could not display PDF: {e}")
+
+                st.error(
+                    f"Could not display PDF: {e}"
+                )
+
     else:
 
         st.warning(
             "No PDF files found in data/pdfs/."
         )
-
 
 # ==================================================
 # 8. PERSONAL DOCUMENT MODE
