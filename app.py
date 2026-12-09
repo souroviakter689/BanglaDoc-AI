@@ -57,8 +57,6 @@ if not api_key:
         "GEMINI_API_KEY in Streamlit Cloud Secrets."
     )
     st.stop()
-
-
 # ==================================================
 # 3. LOAD AI MODELS
 # ==================================================
@@ -94,3 +92,271 @@ if "uploaded_chunks" not in st.session_state:
 
 if "processed_files" not in st.session_state:
     st.session_state.processed_files = {}
+
+if "rag" not in st.session_state:
+    st.session_state.rag = None
+
+if "rag_fingerprint" not in st.session_state:
+    st.session_state.rag_fingerprint = None
+
+
+# ==================================================
+# 6. SIDEBAR - DOCUMENT MODE
+# ==================================================
+
+st.sidebar.title("⚙️ BanglaDoc AI")
+st.sidebar.header("Document Mode")
+
+mode = st.sidebar.radio(
+    "Choose your mode:",
+    [
+        "Explore Demo Documents",
+        "Upload Your Own Documents"
+    ]
+)
+
+st.sidebar.divider()
+    st.header("📚 Explore Demo Documents")
+
+    st.info(
+        "Explore the preloaded knowledge base and ask "
+        "questions using the available documents."
+    )
+
+    # Load demo chunks
+    try:
+        demo_chunks = load_demo_chunks()
+        corpus = demo_chunks.copy()
+    except Exception as e:
+        st.error(f"Could not load demo documents: {e}")
+        st.stop()
+
+    # Display available demo PDFs
+    st.subheader("📄 Available Demo Documents")
+
+    pdf_folder = Path("data/pdfs")
+    pdf_files = sorted(
+        list(pdf_folder.glob("*.pdf")) +
+        list(pdf_folder.glob("*.PDF"))
+    )
+
+    if pdf_files:
+        st.caption(f"{len(pdf_files)} PDF documents available")
+
+        selected_pdf = st.selectbox(
+            "Select a PDF document:",
+            pdf_files,
+            format_func=lambda file_path: file_path.name
+        )
+
+        if selected_pdf:
+            try:
+                pdf_bytes = selected_pdf.read_bytes()
+
+                col1, col2 = st.columns([2, 1])
+
+                with col1:
+                    st.write(
+                        f"**Selected Document:** {selected_pdf.name}"
+                    )
+
+                with col2:
+                    st.download_button(
+                        label="⬇️ Download PDF",
+                        data=pdf_bytes,
+                        file_name=selected_pdf.name,
+                        mime="application/pdf",
+                        use_container_width=True
+                    )
+
+                with st.expander(
+                    "📖 View PDF Document",
+                    expanded=True
+                ):
+                    github_pdf_url = (
+                        "https://github.com/souroviakter689/"
+                        "BanglaDoc-AI/blob/main/data/pdfs/"
+                        + quote(selected_pdf.name)
+                    )
+
+                    st.link_button(
+                        "📖 View PDF on GitHub",
+                        github_pdf_url,
+                        use_container_width=True
+                    )
+
+                    st.caption(
+                        "The PDF opens in GitHub's document preview "
+                        "in a new browser page."
+                    )
+
+            except Exception as e:
+                st.error(f"Could not display PDF: {e}")
+
+    else:
+        st.warning(
+            "No PDF files found in data/pdfs/. "
+            "Please upload the demo PDFs to this folder in GitHub."
+        )
+
+                        temp_path = temp_file.name
+
+                    extracted_df = process_pdf(temp_path)
+
+                    if extracted_df.empty:
+                        st.warning(
+                            f"No text extracted from {uploaded_file.name}."
+                        )
+                        continue
+
+                    unique_document_id = (
+                        uploaded_file.name + "_" + file_hash[:12]
+                    )
+
+                    extracted_df["document_id"] = unique_document_id
+
+                    new_chunks = process_documents(extracted_df)
+
+                    if new_chunks.empty:
+                        st.warning(
+                            f"No chunks generated from {uploaded_file.name}."
+                        )
+                        continue
+
+                    new_chunks["chunk_id"] = (
+                        unique_document_id
+                        + "::"
+                        + new_chunks["chunk_id"].astype(str)
+                    )
+
+                    st.session_state.uploaded_chunks = pd.concat(
+                        [
+                            st.session_state.uploaded_chunks,
+                            new_chunks
+                        ],
+                        ignore_index=True
+                    )
+
+                    st.session_state.processed_files[file_hash] = (
+                        uploaded_file.name
+                    )
+
+                    # Force the RAG pipeline to rebuild for the new corpus
+                    st.session_state.rag = None
+                    st.session_state.rag_fingerprint = None
+
+                    st.success(
+                        f"Successfully processed {uploaded_file.name}"
+                    )
+
+            except Exception as e:
+                st.error(
+                    f"Error processing {uploaded_file.name}: {e}"
+                )
+
+            finally:
+                if temp_path and os.path.exists(temp_path):
+                    os.remove(temp_path)
+
+    # Personal corpus belongs to this Streamlit session only
+    corpus = st.session_state.uploaded_chunks.copy()
+
+    if st.session_state.processed_files:
+        st.subheader("📄 Your Uploaded Documents")
+
+        for filename in st.session_state.processed_files.values():
+            st.write(f"📄 {filename}")
+
+    if corpus.empty:
+        st.warning(
+            "No documents uploaded yet. Please upload at least one PDF."
+        )
+        st.stop()
+
+
+question = st.text_area(
+    "Enter your question in Bangla or English:",
+    placeholder=placeholder_text,
+    height=110
+)
+
+if st.button(
+    "Generate Answer",
+    type="primary",
+    use_container_width=True
+):
+
+    if not question.strip():
+        st.warning("Please enter a question.")
+
+    else:
+        with st.spinner(
+            "Searching documents and generating answer..."
+        ):
+
+            try:
+                result = rag.ask(question)
+
+                # Generated answer
+                st.subheader("📝 Generated Answer")
+                st.write(result["answer"])
+
+                # Retrieved source documents
+                st.divider()
+                st.subheader("📌 Retrieved Sources")
+
+                if result["sources"]:
+
+                    for index, source in enumerate(
+                        result["sources"],
+                        start=1
+                    ):
+
+                        document_name = source.get(
+                            "document_id",
+                            "Unknown document"
+                        )
+
+                        page_number = source.get(
+                            "page_number",
+                            "Unknown"
+                        )
+
+                        with st.expander(
+                            f"Source {index}: {document_name} "
+                            f"(Page {page_number})"
+                        ):
+
+                            st.write(source["chunk_text"])
+
+                            if "rerank_score" in source:
+                                st.caption(
+                                    "Rerank Score: "
+                                    f"{source['rerank_score']:.4f}"
+                                )
+
+                else:
+                    st.info(
+                        "No relevant sources were retrieved."
+                    )
+
+            except Exception as e:
+                st.error(f"Error generating answer: {e}")
+
+
+# ==================================================
+# 14. FOOTER
+# ==================================================
+
+st.divider()
+
+st.markdown(
+    """
+    <div style="text-align:center; padding: 10px;">
+        <h4>📚 BanglaDoc AI</h4>
+        Bilingual Document Intelligence System<br>
+        Hybrid Retrieval | Reranking | Retrieval-Augmented Generation
+    </div>
+    """,
+    unsafe_allow_html=True
+)
