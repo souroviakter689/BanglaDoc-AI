@@ -1,0 +1,16 @@
+query_id,evaluation,remarks
+Q01,Partially Correct,Correct main answer but includes additional details.
+Q02,Correct,Correctly identifies both scholarship categories.
+Q03,Partially Correct,"Correct answer, but source page citation needs verification."
+Q04,Pending Verification,Previous outputs have inconsistent threshold configurations.
+Q05,Partially Correct,"Correct amount, but incorrectly narrows the scholarship scope."
+Q06,Correct,Correctly explains the exception for irregular students.
+Q07,Correct,"Factually correct, but contains OCR-related noise."
+Q08,Correct,Correctly identifies one student from each faculty.
+Q09,Correct,Correctly identifies that the minimum CGPA is not specified.
+Q10,Correct,Correctly identifies conflicting information across documents.
+Q11,Correct,Correctly identifies the 100% tuition waiver.
+Q12,Partially Correct,"Correct amount included, but also hallucinates Tk. 450."
+Q13,Correct,Correctly identifies the minimum CGPA of 3.00.
+Q14,Correct,Correctly identifies the 30-credit requirement.
+Q15,Correct,Correct answer obtained using Top 10 reranked context.

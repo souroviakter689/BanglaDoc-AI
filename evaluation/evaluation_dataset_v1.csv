@@ -1,0 +1,16 @@
+query_id,category,question,ground_truth,language
+Q01,UGC Eligibility,ইউজিসি মেধাবৃত্তি পাওয়ার জন্য কোন শিক্ষার্থীরা যোগ্য?,স্নাতক সম্পন্ন করে স্নাতকোত্তর পর্যায়ে অধ্যয়নরত এবং নীতিমালার শর্ত অনুযায়ী সর্বোচ্চ CGPA বা নম্বর অর্জনকারী নিয়মিত শিক্ষার্থীরা যোগ্য।,Bangla
+Q02,UGC Categories,ইউজিসি মেধাবৃত্তি কত প্রকার?,দুই প্রকার: সাধারণ মেধাবৃত্তি এবং প্রতিবন্ধী মেধাবৃত্তি।,Bangla
+Q03,UGC Deadline,ইউজিসি মেধাবৃত্তি ২০২৬-এর মনোনয়ন জমা দেওয়ার শেষ তারিখ কী?,৩০ সেপ্টেম্বর ২০২৬।,Bangla
+Q04,UGC Benefits,ইউজিসি সাধারণ মেধাবৃত্তিতে মাসিক কত টাকা দেওয়া হয়?,"মাসিক ৫,০০০ টাকা করে এক বছর দেওয়া হয়।",Bangla
+Q05,UGC Benefits,ইউজিসি মেধাবৃত্তিতে বই কেনার জন্য কত টাকা দেওয়া হয়?,"বই কেনার জন্য এককালীন ৫,০০০ টাকা দেওয়া হয়।",Bangla
+Q06,UGC Eligibility,Can an irregular student be nominated for the UGC scholarship?,"Generally, irregular students are not eligible. However, an irregularity of up to one year may be considered if the university registrar provides a justified explanation.",English
+Q07,UGC Eligibility,ইউজিসি মেধাবৃত্তির ক্ষেত্রে সমান CGPA হলে কী বিবেচনা করা হয়?,সমান CGPA বা নম্বর হলে HSC এবং SSC পরীক্ষার ফলাফল বিবেচনা করা হয়।,Bangla
+Q08,UGC Nomination,How many students can a public university nominate from each faculty for the UGC merit scholarship?,Each faculty of a four-year undergraduate program can nominate one student with the highest CGPA or marks.,English
+Q09,BRAC Scholarship,BRAC University-এর Performance Based Scholarship পাওয়ার জন্য ন্যূনতম CGPA কত?,The provided document does not specify a minimum CGPA for the Performance Based Scholarship. It mentions completion of 30 credits and the required semester credit load.,Bangla
+Q10,BRAC Scholarship,What is the minimum parental monthly income requirement for the BRAC Scholarship category?,"The provided documents contain conflicting information. BRAC-University-Scholarship-Program-details.pdf (Page 1) states that the parents' monthly income must not exceed Tk. 20,000, whereas BRACU_Scholarship Policy_ UG.pdf (Page 3) states that it must not exceed Tk. 30,000.",English
+Q11,BRAC Scholarship,BRAC University-তে admission test-এ সর্বোচ্চ written score পেলে কত শতাংশ tuition waiver পাওয়া যায়?,সর্বোচ্চ written score অর্জনকারী শিক্ষার্থী ১০০% tuition waiver পায়।,Bangla
+Q12,BRAC Application,BRAC University scholarship application-এর জন্য application fee কত?,আবেদন ফি ৪০০ টাকা।,Bangla
+Q13,BRAC Eligibility,What is the minimum CGPA required for the sibling scholarship at BRAC University?,The minimum required CGPA is 3.00.,English
+Q14,Merit Scholarship,What is the minimum completed credit requirement for undergraduate students under the Merit Based Scholarship Policy?,Undergraduate students must complete at least 30 credits.,English
+Q15,Merit Scholarship,Merit Based Scholarship Policy অনুযায়ী CGPA ৪.০০ হলে কত শতাংশ tuition waiver পাওয়া যায়?,CGPA ৪.০০ হলে ১০০% tuition waiver পাওয়া যায়।,Bangla
