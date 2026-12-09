@@ -11,6 +11,16 @@ It combines hybrid information retrieval, semantic search, reranking, and Large 
 💻 **GitHub Repository:** https://github.com/souroviakter689/BanglaDoc-AI
 
 ---
+## 🖥️ Application Screenshots
+
+### Home Page
+![BanglaDoc AI Home Page](screenshots/home.png)
+
+### Demo Question Answering
+![Demo Question Answering](screenshots/demo-qa.png)
+
+### Custom PDF Upload
+![Custom PDF Upload](screenshots/custom-upload.png)
 
 ## 🚀 Key Features
 
