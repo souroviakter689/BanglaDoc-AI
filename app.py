@@ -57,6 +57,8 @@ if not api_key:
         "GEMINI_API_KEY in Streamlit Cloud Secrets."
     )
     st.stop()
+
+
 # ==================================================
 # 3. LOAD AI MODELS
 # ==================================================
@@ -116,6 +118,14 @@ mode = st.sidebar.radio(
 )
 
 st.sidebar.divider()
+
+
+# ==================================================
+# 7. DEMO DOCUMENT MODE
+# ==================================================
+
+if mode == "Explore Demo Documents":
+
     st.header("📚 Explore Demo Documents")
 
     st.info(
@@ -199,6 +209,51 @@ st.sidebar.divider()
             "Please upload the demo PDFs to this folder in GitHub."
         )
 
+
+# ==================================================
+# 8. PERSONAL DOCUMENT MODE
+# ==================================================
+
+else:
+
+    st.header("📂 Upload Your Own Documents")
+
+    st.info(
+        "Upload your own PDF documents and ask questions "
+        "based only on your uploaded documents."
+    )
+
+    uploaded_files = st.file_uploader(
+        "Choose PDF documents",
+        type=["pdf"],
+        accept_multiple_files=True,
+        key="personal_pdf_uploader"
+    )
+
+    # Process uploaded files
+    if uploaded_files:
+
+        for uploaded_file in uploaded_files:
+
+            file_bytes = uploaded_file.getvalue()
+            file_hash = hashlib.sha256(file_bytes).hexdigest()
+
+            # Skip files already processed in this session
+            if file_hash in st.session_state.processed_files:
+                continue
+
+            temp_path = None
+
+            try:
+                with st.spinner(
+                    f"Processing {uploaded_file.name}..."
+                ):
+
+                    with tempfile.NamedTemporaryFile(
+                        delete=False,
+                        suffix=".pdf"
+                    ) as temp_file:
+                        temp_file.write(file_bytes)
                         temp_path = temp_file.name
 
                     extracted_df = process_pdf(temp_path)
@@ -273,6 +328,124 @@ st.sidebar.divider()
         )
         st.stop()
 
+
+# ==================================================
+# 9. PREPARE DOCUMENT CORPUS
+# ==================================================
+
+corpus = corpus.drop_duplicates(
+    subset=["chunk_id"]
+).reset_index(drop=True)
+
+if corpus.empty:
+    st.warning("No document chunks available.")
+    st.stop()
+
+
+# ==================================================
+# 10. DOCUMENT STATISTICS
+# ==================================================
+
+st.divider()
+st.subheader("📊 Document Overview")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.metric(
+        "Available Documents",
+        corpus["document_id"].nunique()
+    )
+
+with col2:
+    st.metric(
+        "Total Chunks",
+        len(corpus)
+    )
+
+
+# ==================================================
+# 11. GENERATE CORPUS FINGERPRINT
+# ==================================================
+
+fingerprint_columns = [
+    "document_id",
+    "page_number",
+    "chunk_text"
+]
+
+corpus_hash = hashlib.sha256(
+    pd.util.hash_pandas_object(
+        corpus[fingerprint_columns],
+        index=False
+    ).values.tobytes()
+).hexdigest()
+
+
+# ==================================================
+# 12. INITIALIZE SESSION-SPECIFIC RAG PIPELINE
+# ==================================================
+
+if (
+    st.session_state.rag is None
+    or st.session_state.rag_fingerprint != corpus_hash
+):
+
+    try:
+        with st.spinner(
+            "Initializing AI models and retrieval system..."
+        ):
+
+            embedding_model = load_embedding_model()
+            reranker = load_reranker()
+
+            texts = (
+                corpus["chunk_text"]
+                .fillna("")
+                .astype(str)
+                .tolist()
+            )
+
+            embeddings = embedding_model.generate_embeddings(texts)
+
+            retriever = HybridRetriever(
+                embeddings,
+                corpus
+            )
+
+            rag = BanglaDocRAG(
+                retriever=retriever,
+                reranker=reranker,
+                embedding_model=embedding_model,
+                api_key=api_key,
+                model_name=model_name
+            )
+
+            st.session_state.rag = rag
+            st.session_state.rag_fingerprint = corpus_hash
+
+    except Exception as e:
+        st.error(f"Error initializing RAG pipeline: {e}")
+        st.stop()
+
+rag = st.session_state.rag
+
+
+# ==================================================
+# 13. QUESTION ANSWERING
+# ==================================================
+
+st.divider()
+st.header("💬 Ask Your Question")
+
+if mode == "Explore Demo Documents":
+    placeholder_text = (
+        "Example: What is the eligibility for UGC scholarship?"
+    )
+else:
+    placeholder_text = (
+        "Ask a question about your uploaded PDF documents..."
+    )
 
 question = st.text_area(
     "Enter your question in Bangla or English:",
