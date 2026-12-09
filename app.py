@@ -192,7 +192,7 @@ if mode == "Explore Demo Documents":
             f"{len(pdf_files)} PDF documents available"
         )
 
-        selected_pdf = st.selectbox(
+               selected_pdf = st.selectbox(
             "Select a PDF document:",
             pdf_files,
             format_func=lambda x: x.name
@@ -207,13 +207,11 @@ if mode == "Explore Demo Documents":
                 col1, col2 = st.columns([2, 1])
 
                 with col1:
-
                     st.write(
                         f"**Selected Document:** {selected_pdf.name}"
                     )
 
-                              with col2:
-
+                with col2:
                     st.download_button(
                         label="⬇️ Download PDF",
                         data=pdf_bytes,
@@ -253,10 +251,7 @@ if mode == "Explore Demo Documents":
                     )
 
             except Exception as e:
-
-                st.error(
-                    f"Could not display PDF: {e}"
-                )
+                st.error(f"Could not display PDF: {e}")
     else:
 
         st.warning(
